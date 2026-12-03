@@ -8,7 +8,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/pluque01/orza/internal/app"
 )
 
@@ -27,36 +26,43 @@ func TestDetailLastConnectedUsesLocalTimeForSelectedConnection(t *testing.T) {
 	model.browser.setConnectionsPending(app.ListConnectionsResult{
 		Connections: []app.Connection{first, second, neverOpened}, CatalogRevision: 1,
 	}, "")
-	assertLastConnected := func(want string) {
+	assertVisible := func(want string) {
 		t.Helper()
 		view := model.View().Content
 		if !strings.Contains(view, want) {
 			t.Fatalf("Details omitted %q:\n%s", want, view)
 		}
 	}
+	assertActivity := func(want string) {
+		t.Helper()
+		view := model.View().Content
+		if !scDetailFrameContainsStructuredField(model, view, "Last connected", want) {
+			t.Fatalf("Details omitted Last connected value %q:\n%s", want, view)
+		}
+	}
 
 	updateModel(model, keyPress("j"))
-	assertLastConnected("Last connected 2026-01-16 00:15:20")
+	assertActivity("2026-01-16 00:15:20")
 	updateModel(model, keyPress("j"))
-	assertLastConnected("Last connected 2026-01-17 08:45:50")
+	assertActivity("2026-01-17 08:45:50")
 	updateModel(model, keyPress("j"))
-	assertLastConnected("Last connected No connection recorded")
+	assertActivity("No connection recorded")
 
 	updateModel(model, tea.WindowSizeMsg{Width: 40, Height: 12})
 	updateModel(model, keyPress("tab"))
 	updateModel(model, tea.KeyPressMsg(tea.Key{Code: tea.KeyEnd}))
-	assertLastConnected("No connection recorded")
+	assertVisible("No connection recorded")
 	updateModel(model, keyPress("k"))
-	assertLastConnected("Last connected")
+	assertVisible("Last connected")
 
 	updateModel(model, keyPress("shift+tab"))
 	updateModel(model, keyPress("g"))
 	updateModel(model, keyPress("j"))
 	updateModel(model, keyPress("tab"))
 	updateModel(model, tea.KeyPressMsg(tea.Key{Code: tea.KeyEnd}))
-	assertLastConnected("Last connected 2026-01-16 00:15:20")
+	assertActivity("2026-01-16 00:15:20")
 	updateModel(model, keyPress("k"))
-	assertLastConnected("/keys/id-first")
+	assertVisible("/keys/id-first")
 }
 
 func TestDetailLastConnectedPreservesEndpointWidth(t *testing.T) {
@@ -75,8 +81,13 @@ func TestDetailLastConnectedPreservesEndpointWidth(t *testing.T) {
 				Connections: []app.Connection{connection}, CatalogRevision: 1,
 			}, "")
 			updateModel(model, keyPress("j"))
-			want := "Endpoint " + test.host + ":22"
-			if view := model.View().Content; !strings.Contains(view, want) {
+			if test.width == 40 {
+				updateModel(model, keyPress("tab"))
+				updateModel(model, keyPress("j"))
+				updateModel(model, keyPress("j"))
+			}
+			want := test.host + ":22"
+			if view := model.View().Content; !strings.Contains(view, "│ Endpoint ") || !strings.Contains(view, "│   "+want+" ") {
 				t.Fatalf("Details omitted the full endpoint %q:\n%s", want, view)
 			}
 		})
@@ -123,49 +134,35 @@ func TestDetailConnectionPresentationMatrix(t *testing.T) {
 				t.Fatalf("Details exposed Kind or credential reference:\n%s", joined)
 			}
 
-			labels := []string{"Name", "Path", "Endpoint", "User", "Method"}
+			user := connection.Username
+			if user == "" {
+				user = "(default)"
+			}
+			fields := []detailField{
+				{label: "Name", value: connection.Name},
+				{label: "Path", value: connection.Path},
+				{label: "Endpoint", value: fmt.Sprintf("%s:%d", connection.Host, connection.Port)},
+				{label: "User", value: user},
+				{label: "Method", value: string(connection.AuthMethod)},
+			}
 			if connection.IdentityFile != "" {
-				labels = append(labels, "Identity")
+				fields = append(fields, detailField{label: "Identity", value: connection.IdentityFile})
 			}
-			rows := projection.lines[1:]
-			lastConnected := []string{"Last connected No connection recorded"}
-			if width == 24 {
-				lastConnected = []string{"Last connected", "  No connection recorded"}
+			fields = append(fields, detailField{label: "Last connected", value: "No connection recorded"})
+
+			var want []string
+			for _, field := range fields {
+				if width == 24 {
+					want = append(want, field.label, "  "+field.value)
+				} else {
+					// All rows share the 14-cell label column and the value begins in column 16.
+					want = append(want, fmt.Sprintf("%-14s %s", field.label, field.value))
+				}
 			}
-			if len(rows) != len(labels)+len(lastConnected) || !slices.Equal(rows[len(labels):], lastConnected) {
-				t.Fatalf("field layout did not show the full empty state:\n%s", joined)
-			}
-			assertDetailAlignedRows(t, rows[:len(labels)], labels)
-			if connection.Username == "" && !strings.Contains(joined, "(default)") {
-				t.Fatalf("default user omitted:\n%s", joined)
+			if rows := projection.lines[1:]; !slices.Equal(rows, want) {
+				t.Fatalf("field rows at width %d = %q, want %q", width, rows, want)
 			}
 		})
-	}
-}
-
-func assertDetailAlignedRows(t *testing.T, lines, labels []string) {
-	t.Helper()
-	if len(lines) != len(labels) {
-		t.Fatalf("field row count = %d, want %d: %#v", len(lines), len(labels), lines)
-	}
-	labelWidth := 0
-	for _, label := range labels {
-		labelWidth = max(labelWidth, ansi.StringWidth(label))
-	}
-	valueStart := -1
-	for index, label := range labels {
-		if strings.Contains(lines[index], label+":") {
-			t.Fatalf("field label has trailing colon: %q", lines[index])
-		}
-		prefix := label + strings.Repeat(" ", labelWidth-ansi.StringWidth(label)) + " "
-		if !strings.HasPrefix(lines[index], prefix) || ansi.StringWidth(lines[index]) <= ansi.StringWidth(prefix) {
-			t.Fatalf("field row %q does not preserve label/value columns", lines[index])
-		}
-		if valueStart < 0 {
-			valueStart = ansi.StringWidth(prefix)
-		} else if ansi.StringWidth(prefix) != valueStart {
-			t.Fatalf("value start = %d, want shared start %d for %q", ansi.StringWidth(prefix), valueStart, lines[index])
-		}
 	}
 }
 

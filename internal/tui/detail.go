@@ -164,15 +164,23 @@ func (state detailState) content(width int, semanticStyles ...styles) []string {
 	if badge := style.contentBadge(state.heading); badge != "" {
 		lines = append(lines, badge)
 	}
-	lines = append(lines, newStructuredFieldGroup(fields, 0, width, false).render(style)...)
+	group := newStructuredFieldGroup(fields, 0, width, false)
 	if state.lastConnected != "" {
-		field := displayField{label: "Last connected", value: state.lastConnected}
-		group := newStructuredFieldGroup([]displayField{field}, 0, width, false)
-		if ansi.StringWidth(field.value) > group.availableValueWidth() {
+		previousValueWidth := group.availableValueWidth()
+		group = newStructuredFieldGroup(append(fields, displayField{label: "Last connected", value: state.lastConnected}), 0, width, false)
+		valueWidth := group.availableValueWidth()
+		if ansi.StringWidth(state.lastConnected) > valueWidth {
 			group.mode = fieldModeStacked
 		}
-		lines = append(lines, group.render(style)...)
+		// Preserve complete values that fit before adding the activity field.
+		for _, field := range fields {
+			if fieldWidth := ansi.StringWidth(field.value); fieldWidth > valueWidth && fieldWidth <= previousValueWidth {
+				group.mode = fieldModeStacked
+				break
+			}
+		}
 	}
+	lines = append(lines, group.render(style)...)
 	if state.kind != detailKindConnection && len(state.directConnections) == 0 {
 		lines = append(lines, safeText(detailEmptyConnections, width))
 	}

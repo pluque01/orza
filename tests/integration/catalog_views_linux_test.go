@@ -98,8 +98,8 @@ func TestRecentCatalogAlternatesPTYAndCLISessions(t *testing.T) {
 	executeTUICommand(t, reopenedModel, reopenedModel.Init())
 	executeTUICommand(t, reopenedModel, updateTUI(t, reopenedModel, tuiKey("[")))
 	previousOpening := getCatalogSession(t, ctx, fixture, reopen.ID).LastOpenedAt
-	wantOpening := "Last connected " + previousOpening.Local().Format(time.DateTime)
-	if view := reopenedModel.View().Content; !strings.Contains(view, wantOpening) {
+	wantOpening := previousOpening.Local().Format(time.DateTime)
+	if view := reopenedModel.View().Content; !containsDetailsField(view, "Last connected", wantOpening) {
 		t.Fatalf("reopened catalog omitted %q for the CLI shell:\n%s", wantOpening, view)
 	}
 
@@ -265,8 +265,8 @@ func openCatalogSessionInTUI(t *testing.T, ctx context.Context, fixture *forward
 		}
 		beforeReturn, _, _ := strings.Cut(frames.String(), returned)
 		returnedFrame := beforeReturn[strings.LastIndex(beforeReturn, "\x00")+1:]
-		want := "Last connected " + saved.Connection.LastOpenedAt.Local().Format(time.DateTime)
-		if !strings.Contains(returnedFrame, want) {
+		want := saved.Connection.LastOpenedAt.Local().Format(time.DateTime)
+		if !containsDetailsField(returnedFrame, "Last connected", want) {
 			t.Fatalf("returning to the catalog omitted %q:\n%s", want, returnedFrame)
 		}
 	}

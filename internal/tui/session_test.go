@@ -106,7 +106,7 @@ func TestLastConnectedRefreshesOnReturningToEveryCatalogView(t *testing.T) {
 			if view == int(catalogTree) {
 				updateModel(model, keyPress("j"))
 			}
-			if got := model.View().Content; !strings.Contains(got, "Last connected "+previous.Format(time.DateTime)) {
+			if got := model.View().Content; !scDetailFrameContainsStructuredField(model, got, "Last connected", previous.Format(time.DateTime)) {
 				t.Fatalf("previous opening missing:\n%s", got)
 			}
 
@@ -116,7 +116,7 @@ func TestLastConnectedRefreshesOnReturningToEveryCatalogView(t *testing.T) {
 				StartedAt: opened, State: app.SessionFailed, Outcome: app.SessionOutcomeTransportFailure,
 			}}
 			updateModel(model, sessionFinishedMsg{id: id, result: result, err: errors.New("controlled shell failure")})
-			if got := model.View().Content; !strings.Contains(got, "Last connected "+opened.Format(time.DateTime)) {
+			if got := model.View().Content; !scDetailFrameContainsStructuredField(model, got, "Last connected", opened.Format(time.DateTime)) {
 				t.Fatalf("opening missing after the shell returned:\n%s", got)
 			}
 		})
