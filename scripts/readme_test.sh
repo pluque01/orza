@@ -12,6 +12,8 @@ readme=$(tr '\n' ' ' <"$root/README.md")
 for text in \
   'Navigate remote systems from your terminal.' \
   'github.com/pluque01/orza/releases' \
+  'https://raw.githubusercontent.com/pluque01/orza/main/scripts/install.sh' \
+  'orza-install --version v0.6.1' \
   'orza --version' \
   '](docs/user-guide.md#requirements-and-downloads)' \
   '](docs/user-guide.md)' \
@@ -49,6 +51,7 @@ for text in \
   '**do not authenticate the publisher or artifact by themselves**' \
   'install -m 0755 orza "$HOME/.local/bin/orza"' \
   'rm -- "$HOME/.local/bin/orza"' \
+  'rm -- "$HOME/.local/opt/orza/bin/orza"' \
   'Copy-Item -Force .\orza-release\orza.exe' \
   'Remove-Item (Join-Path $env:LOCALAPPDATA "Programs\Orza\orza.exe")' \
   'Do not delete catalog directories' \
