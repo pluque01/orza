@@ -731,6 +731,12 @@ server accepts the shell, its opening counts regardless of how it ends. Canceled
 `orza exec`, and tunnels do not add entries. Entering either list refreshes the catalog, and `r` can
 refresh it while you stay in the view.
 
+In any catalog view, a saved connection's Details panel shows **Last connected** as the local date
+and time of its latest recorded interactive SSH opening. The time persists when you reopen Orza.
+A canceled or failed attempt before the shell opens leaves the previous time in place. Connections
+without a recorded opening show **No connection recorded**. In narrow layouts, focus and scroll
+Details to read the full value.
+
 Favourites and last opening times persist by connection ID. Renaming or moving a connection keeps
 its state and changes its displayed path. Deleting a connection removes it from both lists. A new
 connection at a previously used path starts without activity.
