@@ -40,17 +40,17 @@ release archive. It manages `$HOME/.local/opt/orza/bin/orza` without `sudo`. Add
 
 Run the same command later to update that executable. An equal or newer installed version stays in
 place. To install an older release, append `--allow-downgrade` after `--version vMAJOR.MINOR.PATCH`.
-The installer checks a receipt next to the executable before updating it. Use the manual steps below
-to update an executable you placed there yourself.
+The installer creates a link at `bin/orza` to its executable in `libexec`. Use the manual steps
+below to update an executable you placed there yourself.
 
 If an interrupted installer left an installation lock, wait for any active installer in your home
 directory to finish. Once no installer is running, remove the lock with
 `rmdir -- "$HOME/.local/opt/orza/bin/.install.lock"` and retry.
 
-To uninstall, remove the executable. This keeps your catalog and saved credentials.
+To uninstall, remove the executable and its link. This keeps your catalog and saved credentials.
 
 ```sh
-rm -- "$HOME/.local/opt/orza/bin/orza"
+rm -- "$HOME/.local/opt/orza/libexec/orza" "$HOME/.local/opt/orza/bin/orza"
 ```
 
 ### Manual installation

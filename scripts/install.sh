@@ -49,12 +49,9 @@ sha256() {
   printf '%s\n' "${digest%% *}"
 }
 
-fingerprint() {
-  local entry inode digest
-  entry=$(ls -di -- "$1") || return 1
-  read -r inode _ <<< "$entry"
-  digest=$(sha256 "$1") || return 1
-  printf '%s %s\n' "$inode" "$digest"
+has_installer_link() {
+  # Retain readlink's newline so an altered target cannot match after trimming.
+  [ -L "$binary" ] && [[ $(readlink "$binary" && printf /) == "$link_target"$'\n/' ]]
 }
 
 show_path() {
@@ -107,12 +104,16 @@ main() (
   esac
 
   case ${HOME:-} in
-    /*) install_dir=${HOME%/}/.local/opt/orza/bin ;;
+    /*) install_root=${HOME%/}/.local/opt/orza ;;
     *) fail 'HOME must be an absolute path to your home directory' ;;
   esac
+  install_dir=$install_root/bin
   binary=$install_dir/orza
-  receipt=$install_dir/.install-receipt
+  payload_dir=$install_root/libexec
+  payload=$payload_dir/orza
+  link_target=../libexec/orza
 
+  [ ! -L "$install_dir" ] && [ ! -L "$payload_dir" ] || fail "cannot use symlinked directories under $install_root"
   mkdir -p -- "$install_dir" && [ -w "$install_dir" ] || fail "cannot write to $install_dir"
   lock=$install_dir/.install.lock
   mkdir -- "$lock" || fail "cannot lock $install_dir; see the installation guide if an earlier run was interrupted"
@@ -122,27 +123,19 @@ main() (
   trap 'exit 130' INT
   trap 'exit 143' TERM
 
-  if command -v sha256sum >/dev/null; then
-    checksum=(sha256sum)
-  elif command -v shasum >/dev/null; then
-    checksum=(shasum -a 256)
-  else
-    fail 'sha256sum or shasum is required to verify Orza'
-  fi
-
-  if [ -L "$receipt" ] || { [ -e "$receipt" ] && [ ! -f "$receipt" ]; }; then
-    fail "cannot use installer receipt at $receipt; expected a regular file"
+  linked=false
+  if has_installer_link; then
+    linked=true
+  elif [ -e "$binary" ] || [ -L "$binary" ]; then
+    fail "cannot replace $binary; it is not an installer-managed executable link"
   fi
 
   installed=
-  previous=
-  if [ -e "$binary" ] || [ -L "$binary" ]; then
-    if [ -L "$binary" ] || [ ! -f "$binary" ] || [ ! -x "$binary" ] || [ ! -f "$receipt" ]; then
-      fail "cannot replace $binary; it is not an installer-managed executable"
+  if [ -e "$payload" ] || [ -L "$payload" ]; then
+    if ! $linked || [ -L "$payload" ] || [ ! -f "$payload" ] || [ ! -x "$payload" ]; then
+      fail "cannot replace $payload; it is not an installer-managed executable"
     fi
-    previous=$(fingerprint "$binary") || fail "could not identify the executable at $binary"
-    grep -Fxq -- "$previous" "$receipt" || fail "cannot replace $binary; it is not an installer-managed executable"
-    installed=$(binary_tag "$binary") || fail "could not read the installed Orza version at $binary"
+    installed=$(binary_tag "$payload") || fail "could not read the installed Orza version at $binary"
   fi
 
   releases=https://github.com/pluque01/orza/releases
@@ -168,8 +161,16 @@ main() (
   fi
 
   command -v curl >/dev/null || fail 'curl is required to download Orza releases'
+  if command -v sha256sum >/dev/null; then
+    checksum=(sha256sum)
+  elif command -v shasum >/dev/null; then
+    checksum=(shasum -a 256)
+  else
+    fail 'sha256sum or shasum is required to verify Orza'
+  fi
 
-  stage=$(mktemp -d "$install_dir/.install.XXXXXX") || fail "cannot create a temporary directory in $install_dir"
+  mkdir -p -- "$payload_dir" && [ -w "$payload_dir" ] || fail "cannot write to $payload_dir"
+  stage=$(mktemp -d "$payload_dir/.install.XXXXXX") || fail "cannot create a temporary directory in $payload_dir"
   archive=orza_${tag}_${os}_${arch}.tar.gz
   manifest=orza_${tag}_checksums.txt
   release=$releases/download/$tag
@@ -194,13 +195,16 @@ main() (
   candidate=$(binary_tag "$stage/orza") && [ "$candidate" = "$tag" ] ||
     fail "the executable in $archive did not report version $tag"
 
-  # Record both identities so an interruption before or after the binary rename
-  # leaves the executable at the destination recognized on the next run.
-  next=$(fingerprint "$stage/orza") || fail "could not identify the executable from $archive"
-  if ! printf '%s\n' "$previous" "$next" >"$stage/receipt" || ! mv -f -- "$stage/receipt" "$receipt"; then
-    fail "could not record the installer receipt at $receipt"
+  # A first install interrupted between linking and renaming is retryable.
+  if ! $linked; then
+    ln -s -- "$link_target" "$binary" || fail "could not link $binary"
   fi
-  mv -f -- "$stage/orza" "$binary" || fail "could not install $binary"
+  if ! mv -f -- "$stage/orza" "$payload"; then
+    if ! $linked && has_installer_link && [ ! -e "$payload" ]; then
+      rm -f -- "$binary"
+    fi
+    fail "could not install $payload"
+  fi
   printf 'Installed Orza %s.\n' "$tag"
   show_path "$binary"
 )

@@ -51,7 +51,7 @@ for text in \
   '**do not authenticate the publisher or artifact by themselves**' \
   'install -m 0755 orza "$HOME/.local/bin/orza"' \
   'rm -- "$HOME/.local/bin/orza"' \
-  'rm -- "$HOME/.local/opt/orza/bin/orza"' \
+  'rm -- "$HOME/.local/opt/orza/libexec/orza" "$HOME/.local/opt/orza/bin/orza"' \
   'Copy-Item -Force .\orza-release\orza.exe' \
   'Remove-Item (Join-Path $env:LOCALAPPDATA "Programs\Orza\orza.exe")' \
   'Do not delete catalog directories' \

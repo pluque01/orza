@@ -16,6 +16,7 @@ export MOCK_FAILED_ASSET='' MOCK_FAILED_RENAME=''
 ORIGINAL_MV=$(command -v mv)
 export ORIGINAL_MV
 binary="$HOME/.local/opt/orza/bin/orza"
+payload="$HOME/.local/opt/orza/libexec/orza"
 
 stub_command uname <<'EOF'
 case $1 in
@@ -76,8 +77,9 @@ expect_failure() {
 }
 
 assert_preserved() {
-  cmp -s "$snapshot" "$binary" || fail 'installed executable bytes changed'
-  [[ $snapshot -ef $binary ]] || fail 'installed executable was replaced'
+  cmp -s "$snapshot" "$payload" || fail 'installed executable bytes changed'
+  [[ $snapshot -ef $payload ]] || fail 'installed executable was replaced'
+  assert_eq "$link_snapshot" "$(ls -di -- "$binary")"
   assert_eq "orza $1" "$("$binary" --version)"
 }
 
@@ -101,7 +103,9 @@ MOCK_LATEST=v1.10.0
 run_installer
 assert_eq 'orza 1.10.0' "$("$binary" --version)"
 snapshot="$TEST_TMPDIR/original"
-ln "$binary" "$snapshot"
+ln "$payload" "$snapshot"
+link_snapshot=$(ls -di -- "$binary")
+assert_eq '../libexec/orza' "$(readlink "$binary")"
 
 run_installer
 assert_contains "$output" 'already up to date'
@@ -126,7 +130,7 @@ assert_preserved 1.10.0
 expect_failure 'verify that release v1.12.0 is available' --version v1.12.0
 assert_preserved 1.10.0
 
-MOCK_FAILED_RENAME=$binary
+MOCK_FAILED_RENAME=$payload
 expect_failure 'could not install' --version v1.11.0
 assert_preserved 1.10.0
 MOCK_FAILED_RENAME=
@@ -159,22 +163,39 @@ assert_preserved 1.10.0
 run_installer --version v1.9.0 --allow-downgrade
 assert_eq 'orza 1.9.0' "$("$binary" --version)"
 
-managed_binary=$binary
-HOME="$TEST_TMPDIR/foreign"
-binary="$HOME/.local/opt/orza/bin/orza"
-mkdir -p "${binary%/*}"
-cp -p "$managed_binary" "$binary"
-snapshot="$TEST_TMPDIR/foreign-binary"
-ln "$binary" "$snapshot"
+manual_source="$TEST_TMPDIR/manual-binary"
+cp -p "$payload" "$manual_source"
+rm -- "$payload" "$binary"
+cp -p "$manual_source" "$binary"
+manual_snapshot="$TEST_TMPDIR/manual-snapshot"
+ln "$binary" "$manual_snapshot"
 MOCK_LATEST=v1.10.0
-expect_failure 'it is not an installer-managed executable'
+expect_failure 'it is not an installer-managed executable link'
 assert_eq '' "$(cat "$REQUESTS")"
-assert_preserved 1.9.0
+[ ! -L "$binary" ] && [[ $manual_snapshot -ef $binary ]] || fail 'manual executable was replaced'
+cmp -s "$manual_source" "$binary" || fail 'manual executable bytes changed'
+assert_eq 'orza 1.9.0' "$("$binary" --version)"
 
-cp "${managed_binary%/*}/.install-receipt" "${binary%/*}/.install-receipt"
+rm -- "$binary"
+ln -s -- "$manual_source" "$binary"
+expect_failure 'it is not an installer-managed executable link'
+assert_eq '' "$(cat "$REQUESTS")"
+assert_eq "$manual_source" "$(readlink "$binary")"
+
+rm -- "$binary"
+cp -p "$manual_source" "$payload"
 expect_failure 'it is not an installer-managed executable'
 assert_eq '' "$(cat "$REQUESTS")"
-assert_preserved 1.9.0
+cmp -s "$manual_source" "$payload" || fail 'unexpected payload bytes changed'
+rm -- "$payload"
+
+MOCK_FAILED_RENAME=$payload
+expect_failure 'could not install' --version v1.10.0
+[ ! -e "$binary" ] && [ ! -L "$binary" ] || fail 'failed first installation left a link'
+MOCK_FAILED_RENAME=
+ln -s -- ../libexec/orza "$binary"
+run_installer --version v1.10.0
+assert_eq 'orza 1.10.0' "$("$binary" --version)"
 
 MOCK_SYSTEM=FreeBSD
 expect_failure 'unsupported platform: FreeBSD x86_64' --version v1.9.0
