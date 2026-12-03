@@ -133,7 +133,11 @@ func (f *connectionForm) setDestination(folder app.Folder) {
 }
 
 func (f *connectionForm) visibleFields() []connectionField {
-	fields := []connectionField{fieldName, fieldFolder, fieldHost, fieldPort, fieldUsername, fieldAuth}
+	first, second := fieldName, fieldFolder
+	if f.original == nil {
+		first, second = fieldFolder, fieldName
+	}
+	fields := []connectionField{first, second, fieldHost, fieldPort, fieldUsername, fieldAuth}
 	if f.identityVisible() {
 		fields = append(fields, fieldIdentity)
 	}
@@ -168,7 +172,7 @@ func (f *connectionForm) setDimensions(width, height int) {
 }
 
 func (f *connectionForm) formLabelWidth() int {
-	labelWidth := ansi.StringWidth("Path")
+	labelWidth := 0
 	for _, field := range f.visibleFields() {
 		if field <= fieldIdentity {
 			labelWidth = max(labelWidth, ansi.StringWidth(formLabels[field]))
@@ -463,9 +467,9 @@ func (f *connectionForm) content(style styles) ([]string, int, tea.Position) {
 	activeLine := 0
 	cursor := tea.Position{X: noTextCursor}
 	labelWidth := f.formLabelWidth()
-	if path, visible := f.catalogPath(); visible {
+	if f.original != nil {
 		valueWidth := max(0, f.width-connectionFormMarkerWidth-labelWidth-1)
-		line := compactConnectionFormRow(style, "Path", safeText(path, valueWidth), labelWidth)
+		line := compactConnectionFormRow(style, "Path", safeText(f.original.Path, valueWidth), labelWidth)
 		lines = append(lines, style.item(line, itemSemantics{}))
 	}
 	for _, field := range f.visibleFields() {
@@ -492,6 +496,15 @@ func (f *connectionForm) content(style styles) ([]string, int, tea.Position) {
 			}
 			line = style.item("[ Save connection ]", semantics)
 		default:
+			if field == fieldFolder && f.original == nil {
+				path := f.inputs[fieldFolder].Value()
+				if f.destination != nil {
+					path = f.destination.Path
+				}
+				value := safeText(path, f.inputs[fieldFolder].Width())
+				line = style.item(compactConnectionFormRow(style, formLabels[field], value, labelWidth), semantics)
+				break
+			}
 			input := f.inputs[field].View()
 			line = style.item(compactConnectionFormRow(style, formLabels[field], input.text, labelWidth), semantics)
 			if input.cursor != noTextCursor {
@@ -521,16 +534,6 @@ func (f *connectionForm) title() string {
 		return "Edit connection"
 	}
 	return "New connection"
-}
-
-func (f *connectionForm) catalogPath() (string, bool) {
-	if f.original != nil {
-		return f.original.Path, true
-	}
-	if f.destination != nil {
-		return f.destination.Path, true
-	}
-	return "", false
 }
 
 func compactConnectionFormRow(style styles, label, value string, labelWidth int) string {

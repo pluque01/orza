@@ -16,13 +16,15 @@ import (
 func TestConnectionFormControlledBadgeKeepsCatalogPathInSafeStructuredValue(t *testing.T) {
 	unsafePath := "/team/\x1b[31mprod\nnext\u202e"
 	tests := []struct {
-		name  string
-		label string
-		form  func() *connectionForm
+		name      string
+		label     string
+		pathLabel string
+		form      func() *connectionForm
 	}{
 		{
-			name:  "new",
-			label: "New connection",
+			name:      "new",
+			label:     "New connection",
+			pathLabel: "Folder",
 			form: func() *connectionForm {
 				form := newConnectionForm(nil)
 				form.setDestination(app.Folder{Node: app.Node{Path: unsafePath}})
@@ -30,8 +32,9 @@ func TestConnectionFormControlledBadgeKeepsCatalogPathInSafeStructuredValue(t *t
 			},
 		},
 		{
-			name:  "edit",
-			label: "Edit connection",
+			name:      "edit",
+			label:     "Edit connection",
+			pathLabel: "Path",
 			form: func() *connectionForm {
 				return newConnectionForm(&app.Connection{
 					Node: app.Node{ID: "connection-id", Name: "prod", Path: unsafePath, Revision: 3},
@@ -54,8 +57,9 @@ func TestConnectionFormControlledBadgeKeepsCatalogPathInSafeStructuredValue(t *t
 				t.Fatalf("controlled badge = %q, view:\n%s", lines[0], plain)
 			}
 			projectedPath := safeText(unsafePath, 240)
-			if strings.Contains(lines[0], projectedPath) || !strings.Contains(plain, projectedPath) {
-				t.Fatalf("catalog path was not isolated as a structured value: %q", plain)
+			row := compactFormLabelLine(lines, test.pathLabel)
+			if row < 0 || !strings.Contains(lines[row], projectedPath) || strings.Count(plain, projectedPath) != 1 {
+				t.Fatalf("expected the catalog path once in the %s row: %q", test.pathLabel, plain)
 			}
 			if strings.ContainsAny(plain, "\x1b\r") || !strings.Contains(plain, `\x1B`) || !strings.Contains(plain, `\n`) || !strings.Contains(plain, `\u202E`) {
 				t.Fatalf("catalog path was not safely projected: %q", plain)
@@ -350,8 +354,8 @@ func TestConnectionFormCanonicalConditionalFocusOrder(t *testing.T) {
 			if got := form.focusableFields(); !reflect.DeepEqual(got, test.want) {
 				t.Fatalf("focusable fields = %v, want %v", got, test.want)
 			}
-			if visible := form.visibleFields(); len(visible) < 2 || visible[1] != fieldFolder {
-				t.Fatalf("read-only Folder missing from visible fields: %v", visible)
+			if visible := form.visibleFields(); len(visible) < 2 || visible[0] != fieldFolder {
+				t.Fatalf("read-only Folder must appear first in visible fields: %v", visible)
 			}
 
 			forward := []connectionField{form.focusedField()}
@@ -510,28 +514,44 @@ func TestContextualConnectionDestinationSuccessfulSaveTwentyRuns(t *testing.T) {
 	}
 }
 
-func TestConnectionDestinationFromSelectedConnectionAndCancel(t *testing.T) {
+func TestConnectionDestinationFromCatalogSelectionAndCancel(t *testing.T) {
 	root := testFolder("root", "", "/", 1)
 	folder := testFolder("folder", root.ID, "/folder", 1)
 	connection := testConnection("connection", folder.ID, "/folder/current", 1)
 	snapshot := newCatalogSnapshot(root, 1)
 	_ = snapshot.addChildren(root.ID, app.ListChildrenResult{Folders: []app.Folder{folder}})
 	_ = snapshot.addChildren(folder.ID, app.ListChildrenResult{Connections: []app.Connection{connection}})
-	model := New(Config{Width: 80, Height: 24, NoColor: true})
-	model.browser.setSnapshot(snapshot, "")
-	model.browser.selectedID = connection.ID
-	model.browser.expandAncestors(connection.ID)
-	model.browser.rebuildRows()
-	updateModel(model, keyPress("n"))
-	if model.form.destination == nil || model.form.destination.ID != folder.ID || model.form.inputs[fieldFolder].Value() != folder.Path {
-		t.Fatalf("connection destination = %#v, %q", model.form.destination, model.form.inputs[fieldFolder].Value())
-	}
-	if model.form.dirty() {
-		t.Fatal("contextual destination made a new form dirty")
-	}
-	updateModel(model, keyPress("esc"))
-	if model.screen != screenBrowser || model.browser.selectedID != connection.ID {
-		t.Fatal("cancel changed browser state")
+	for _, test := range []struct {
+		name        string
+		selection   app.NodeID
+		destination app.Folder
+	}{
+		{name: "root", selection: root.ID, destination: root},
+		{name: "folder", selection: folder.ID, destination: folder},
+		{name: "connection", selection: connection.ID, destination: folder},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			model := New(Config{Width: 80, Height: 24, NoColor: true})
+			model.browser.setSnapshot(snapshot, test.selection)
+			model.ownedSelectionID = test.selection
+			updateModel(model, keyPress("n"))
+			if model.form == nil || model.form.destination == nil || model.form.destination.ID != test.destination.ID {
+				t.Fatalf("new connection form = %#v, want destination %q", model.form, test.destination.ID)
+			}
+			lines, _, _ := model.form.content(newStyles(true))
+			row := compactFormLabelLine(lines, "Folder")
+			if row < 0 || strings.TrimSpace(strings.TrimPrefix(lines[row][connectionFormMarkerWidth:], "Folder")) != test.destination.Path ||
+				strings.Count(strings.Join(lines, "\n"), "Folder ") != 1 || compactFormLabelLine(lines, "Path") >= 0 {
+				t.Fatalf("expected one Folder row with %q:\n%s", test.destination.Path, strings.Join(lines, "\n"))
+			}
+			if model.form.focusedField() != fieldName || model.form.dirty() {
+				t.Fatal("new form should open focused on Name without unsaved changes")
+			}
+			updateModel(model, keyPress("esc"))
+			if model.screen != screenBrowser || model.browser.selectedID != test.selection {
+				t.Fatal("cancel changed browser state")
+			}
+		})
 	}
 }
 
