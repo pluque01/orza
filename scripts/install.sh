@@ -47,6 +47,7 @@ show_path() {
   printf 'Orza executable: %s\n' "$1"
   if [[ $(command -v orza) != "$1" ]]; then
     printf 'To use this installation, add its directory to PATH in your shell startup file:\n'
+    # shellcheck disable=SC2016
     printf '  export PATH=%q:"$PATH"\n' "${1%/*}"
   fi
 }
@@ -60,7 +61,9 @@ main() (
   while [ "$#" -gt 0 ]; do
     case $1 in
       --version)
-        [ "$#" -ge 2 ] && [ -z "$tag" ] && stable_tag "$2" || fail 'use --version vMAJOR.MINOR.PATCH'
+        if [ "$#" -lt 2 ] || [ -n "$tag" ] || ! stable_tag "$2"; then
+          fail 'use --version vMAJOR.MINOR.PATCH'
+        fi
         tag=$2
         shift 2
         ;;
@@ -118,7 +121,9 @@ main() (
     latest=$(https --output /dev/null --write-out '%{redirect_url}' "$releases/latest") ||
       fail 'could not resolve the latest stable Orza release'
     tag=${latest#"$releases/tag/"}
-    [ "$tag" != "$latest" ] && stable_tag "$tag" || fail 'could not resolve the latest stable Orza release'
+    if [ "$tag" = "$latest" ] || ! stable_tag "$tag"; then
+      fail 'could not resolve the latest stable Orza release'
+    fi
     if [ -n "$installed" ] && ! version_is_older "$installed" "$tag"; then
       printf 'Orza %s is already up to date (latest stable release is %s).\n' "$installed" "$tag"
       show_path "$binary"
@@ -160,8 +165,9 @@ main() (
   [ "${actual%% *}" = "$expected" ] || fail "SHA-256 checksum mismatch for $archive"
 
   members=$(tar -tzf "$stage/$archive") && [ "$members" = orza ] || fail "unexpected contents in $archive"
-  tar -xOzf "$stage/$archive" orza >"$stage/orza" && [ -s "$stage/orza" ] && chmod 0755 "$stage/orza" ||
+  if ! tar -xOzf "$stage/$archive" orza >"$stage/orza" || [ ! -s "$stage/orza" ] || ! chmod 0755 "$stage/orza"; then
     fail "could not extract the executable from $archive"
+  fi
   candidate=$(binary_tag "$stage/orza") && [ "$candidate" = "$tag" ] ||
     fail "the executable in $archive did not report version $tag"
 
