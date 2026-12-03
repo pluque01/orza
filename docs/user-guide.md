@@ -32,6 +32,29 @@ subset implemented by `golang.org/x/crypto/ssh`, not OpenSSH `ssh_config`; see
 [Unsupported in v1](#unsupported-in-v1). Use `orza --no-color` or `NO_COLOR=1 orza` when ANSI color
 is unavailable.
 
+### Installer for Linux and macOS
+
+The [one-command installer](../README.md#install) uses Bash and `curl` to select and verify the
+release archive. It manages `$HOME/.local/opt/orza/bin/orza` without `sudo`. Add
+`$HOME/.local/opt/orza/bin` to `PATH` as shown by the installer, then run `orza --version`.
+
+Run the same command later to update that executable. An equal or newer installed version stays in
+place. To install an older release, append `--allow-downgrade` after `--version vMAJOR.MINOR.PATCH`.
+The installer creates a link at `bin/orza` to its executable in `libexec`. Use the manual steps
+below to update an executable you placed there yourself.
+
+If an interrupted installer left an installation lock, wait for any active installer in your home
+directory to finish. Once no installer is running, remove the lock with
+`rmdir -- "$HOME/.local/opt/orza/bin/.install.lock"` and retry.
+
+To uninstall, remove the executable and its link. This keeps your catalog and saved credentials.
+
+```sh
+rm -- "$HOME/.local/opt/orza/libexec/orza" "$HOME/.local/opt/orza/bin/orza"
+```
+
+### Manual installation
+
 Select the archive matching the operating system and architecture reported by `uname -m`,
 `go env GOARCH`, or Windows `$env:PROCESSOR_ARCHITECTURE`: `x86_64`/`AMD64` means `amd64`, and
 `aarch64`/`ARM64` means `arm64`. For release `v1.2.3`, the exact assets are:
@@ -48,7 +71,7 @@ Select the archive matching the operating system and architecture reported by `u
 Every release also contains `orza_v1.2.3_checksums.txt`. Substitute an actual release tag below;
 the [release page](https://github.com/pluque01/orza/releases) lists available versions.
 
-### Linux
+#### Linux
 
 ```sh
 VERSION=v0.1.0
@@ -79,7 +102,7 @@ To remove the executable without deleting catalog data or remembered credentials
 rm -- "$HOME/.local/bin/orza"
 ```
 
-### macOS
+#### macOS
 
 ```sh
 VERSION=v0.1.0
@@ -111,7 +134,7 @@ To remove it:
 rm -- "$HOME/.local/bin/orza"
 ```
 
-### Windows PowerShell
+#### Windows PowerShell
 
 ```powershell
 $Version = "v0.1.0"
