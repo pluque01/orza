@@ -5,10 +5,83 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/pluque01/orza/internal/app"
 )
+
+func TestDetailLastConnectedUsesLocalTimeForSelectedConnection(t *testing.T) {
+	first := testConnection("first", syntheticRootID, "/first", 1)
+	first.IdentityFile = "/keys/id-first"
+	localOpening := time.Date(2026, 1, 16, 0, 15, 20, 0, time.Local)
+	_, localOffset := localOpening.Zone()
+	// The input is on the previous date even when the machine uses UTC.
+	first.LastOpenedAt = localOpening.In(time.FixedZone("fixture", localOffset-3600))
+	second := testConnection("second", syntheticRootID, "/second", 1)
+	second.LastOpenedAt = time.Date(2026, 1, 17, 8, 45, 50, 0, time.Local).UTC()
+	neverOpened := testConnection("third", syntheticRootID, "/third", 1)
+
+	model := New(Config{Width: 80, Height: 24, NoColor: true})
+	model.browser.setConnectionsPending(app.ListConnectionsResult{
+		Connections: []app.Connection{first, second, neverOpened}, CatalogRevision: 1,
+	}, "")
+	assertLastConnected := func(want string) {
+		t.Helper()
+		view := model.View().Content
+		if !strings.Contains(view, want) {
+			t.Fatalf("Details omitted %q:\n%s", want, view)
+		}
+	}
+
+	updateModel(model, keyPress("j"))
+	assertLastConnected("Last connected 2026-01-16 00:15:20")
+	updateModel(model, keyPress("j"))
+	assertLastConnected("Last connected 2026-01-17 08:45:50")
+	updateModel(model, keyPress("j"))
+	assertLastConnected("Last connected No connection recorded")
+
+	updateModel(model, tea.WindowSizeMsg{Width: 40, Height: 12})
+	updateModel(model, keyPress("tab"))
+	updateModel(model, tea.KeyPressMsg(tea.Key{Code: tea.KeyEnd}))
+	assertLastConnected("No connection recorded")
+	updateModel(model, keyPress("k"))
+	assertLastConnected("Last connected")
+
+	updateModel(model, keyPress("shift+tab"))
+	updateModel(model, keyPress("g"))
+	updateModel(model, keyPress("j"))
+	updateModel(model, keyPress("tab"))
+	updateModel(model, tea.KeyPressMsg(tea.Key{Code: tea.KeyEnd}))
+	assertLastConnected("Last connected 2026-01-16 00:15:20")
+	updateModel(model, keyPress("k"))
+	assertLastConnected("/keys/id-first")
+}
+
+func TestDetailLastConnectedPreservesEndpointWidth(t *testing.T) {
+	for _, test := range []struct {
+		width int
+		host  string
+	}{
+		{width: 40, host: "primary-db.internal.net"},
+		{width: 80, host: "production-db-01.example.com"},
+	} {
+		t.Run(fmt.Sprintf("%d columns", test.width), func(t *testing.T) {
+			connection := testConnection("server", syntheticRootID, "/server", 1)
+			connection.Host = test.host
+			model := New(Config{Width: test.width, Height: 24, NoColor: true})
+			model.browser.setConnectionsPending(app.ListConnectionsResult{
+				Connections: []app.Connection{connection}, CatalogRevision: 1,
+			}, "")
+			updateModel(model, keyPress("j"))
+			want := "Endpoint " + test.host + ":22"
+			if view := model.View().Content; !strings.Contains(view, want) {
+				t.Fatalf("Details omitted the full endpoint %q:\n%s", want, view)
+			}
+		})
+	}
+}
 
 func TestDetailConnectionPresentationMatrix(t *testing.T) {
 	methods := []app.AuthMethod{app.AuthMethodAgent, app.AuthMethodKey, app.AuthMethodPassword}
@@ -40,7 +113,8 @@ func TestDetailConnectionPresentationMatrix(t *testing.T) {
 			if state.targetID != connection.ID || state.kind != detailKindConnection || state.heading != "Connection" {
 				t.Fatalf("identity = %q/%q/%q", state.targetID, state.kind, state.heading)
 			}
-			projection := state.project(20, widths[index%len(widths)])
+			width := widths[index%len(widths)]
+			projection := state.project(20, width)
 			joined := strings.Join(projection.lines, "\n")
 			if strings.Count(joined, "Connection") != 1 || strings.Contains(joined, "[Connection]") {
 				t.Fatalf("connection badge count != 1:\n%s", joined)
@@ -53,7 +127,15 @@ func TestDetailConnectionPresentationMatrix(t *testing.T) {
 			if connection.IdentityFile != "" {
 				labels = append(labels, "Identity")
 			}
-			assertDetailAlignedRows(t, projection.lines[1:], labels)
+			rows := projection.lines[1:]
+			lastConnected := []string{"Last connected No connection recorded"}
+			if width == 24 {
+				lastConnected = []string{"Last connected", "  No connection recorded"}
+			}
+			if len(rows) != len(labels)+len(lastConnected) || !slices.Equal(rows[len(labels):], lastConnected) {
+				t.Fatalf("field layout did not show the full empty state:\n%s", joined)
+			}
+			assertDetailAlignedRows(t, rows[:len(labels)], labels)
 			if connection.Username == "" && !strings.Contains(joined, "(default)") {
 				t.Fatalf("default user omitted:\n%s", joined)
 			}

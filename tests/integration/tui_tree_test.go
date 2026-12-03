@@ -377,7 +377,11 @@ func TestTUIScrollbarKeyboardOnlyOverflow(t *testing.T) {
 	updateTUI(t, model, tuiKey("tab"))
 	assertKeyboardOnlyOverflowView(t, model, "Details start", "Details", "Connection")
 	updateTUI(t, model, tuiKey("G"))
-	assertKeyboardOnlyOverflowView(t, model, "Details end", "Details", "Method   agent")
+	assertKeyboardOnlyOverflowView(t, model, "Details end", "Details", "No connection recorded")
+	updateTUI(t, model, tuiKey("k"))
+	assertKeyboardOnlyOverflowView(t, model, "Details last connection label", "Details", "Last connected")
+	updateTUI(t, model, tuiKey("k"))
+	assertKeyboardOnlyOverflowView(t, model, "Details method", "Details", "Method   agent")
 	updateTUI(t, model, tuiKey("tab"))
 	if view := model.View().Content; !strings.Contains(view, "[*] Tunnels") {
 		t.Fatalf("focus cycle did not include permanent Tunnels panel:\n%s", view)

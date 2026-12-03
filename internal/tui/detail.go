@@ -3,7 +3,9 @@ package tui
 import (
 	"fmt"
 	"sort"
+	"time"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/pluque01/orza/internal/app"
 )
 
@@ -34,6 +36,7 @@ type detailState struct {
 	heading           string
 	path              string
 	fields            []detailField
+	lastConnected     string
 	directConnections []detailConnection
 	viewport          viewportState
 }
@@ -91,6 +94,10 @@ func (state detailState) withTarget(snapshot catalogSnapshot, targetID app.NodeI
 		)
 		if connection.IdentityFile != "" {
 			next.fields = append(next.fields, detailField{label: "Identity", value: detailSafeValue(connection.IdentityFile)})
+		}
+		next.lastConnected = "No connection recorded"
+		if !connection.LastOpenedAt.IsZero() {
+			next.lastConnected = connection.LastOpenedAt.Local().Format(time.DateTime)
 		}
 		return next, true
 	}
@@ -158,6 +165,14 @@ func (state detailState) content(width int, semanticStyles ...styles) []string {
 		lines = append(lines, badge)
 	}
 	lines = append(lines, newStructuredFieldGroup(fields, 0, width, false).render(style)...)
+	if state.lastConnected != "" {
+		field := displayField{label: "Last connected", value: state.lastConnected}
+		group := newStructuredFieldGroup([]displayField{field}, 0, width, false)
+		if ansi.StringWidth(field.value) > group.availableValueWidth() {
+			group.mode = fieldModeStacked
+		}
+		lines = append(lines, group.render(style)...)
+	}
 	if state.kind != detailKindConnection && len(state.directConnections) == 0 {
 		lines = append(lines, safeText(detailEmptyConnections, width))
 	}

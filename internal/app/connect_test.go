@@ -447,7 +447,7 @@ func TestConnectPreservesLateCancellationAndRecordedOpening(t *testing.T) {
 	if !errors.Is(err, context.Canceled) || result.Session.State != SessionCanceled || result.Session.Outcome != SessionOutcomeCanceled {
 		t.Fatalf("cancellation racing successful completion = %+v, %v", result.Session, err)
 	}
-	if result.RecentSaveFailed || !repository.connection.LastOpenedAt.Equal(openedAt) {
+	if result.RecentSaveFailed || !repository.connection.LastOpenedAt.Equal(openedAt) || !result.Session.StartedAt.Equal(openedAt) {
 		t.Fatalf("cancellation lost the recorded opening: %+v", result)
 	}
 }

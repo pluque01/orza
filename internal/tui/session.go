@@ -956,8 +956,8 @@ func (m *Model) handleSession(msg sessionFinishedMsg) tea.Cmd {
 		if m.browser.view == catalogRecent {
 			m.browser.rebuildRows()
 			m.ownedSelectionID = m.browser.selectedID
-			m.syncDetail()
 		}
+		m.syncDetail()
 	}
 	m.status = "Shell closed."
 	if msg.result.Session.RemoteExitStatus != nil {
