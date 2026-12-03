@@ -14,7 +14,8 @@ export RELEASES=https://github.com/pluque01/orza/releases
 export MOCK_SYSTEM=Linux MOCK_ARCH=x86_64 MOCK_LATEST=v1.9.0
 export MOCK_FAILED_ASSET='' MOCK_FAILED_RENAME=''
 ORIGINAL_MV=$(command -v mv)
-export ORIGINAL_MV
+ORIGINAL_READLINK=$(command -v readlink)
+export ORIGINAL_MV ORIGINAL_READLINK
 binary="$HOME/.local/opt/orza/bin/orza"
 payload="$HOME/.local/opt/orza/libexec/orza"
 
@@ -50,6 +51,19 @@ EOF
 stub_command mv <<'EOF'
 [ "${!#}" != "$MOCK_FAILED_RENAME" ] || exit 1
 exec "$ORIGINAL_MV" "$@"
+EOF
+
+# Apple's readlink adds a newline only when the target has no final newline.
+stub_command readlink <<'EOF'
+if [ "$1" = -n ]; then
+  exec "$ORIGINAL_READLINK" "$@"
+fi
+target=$("$ORIGINAL_READLINK" -n "$1" && printf /)
+target=${target%/}
+case $target in
+  *$'\n') printf '%s' "$target" ;;
+  *) printf '%s\n' "$target" ;;
+esac
 EOF
 
 publish() {
@@ -181,6 +195,13 @@ ln -s -- "$manual_source" "$binary"
 expect_failure 'it is not an installer-managed executable link'
 assert_eq '' "$(cat "$REQUESTS")"
 assert_eq "$manual_source" "$(readlink "$binary")"
+
+rm -- "$binary"
+newline_target=$'../libexec/orza\n'
+ln -s -- "$newline_target" "$binary"
+expect_failure 'it is not an installer-managed executable link'
+assert_eq '' "$(cat "$REQUESTS")"
+assert_eq "$newline_target/" "$(readlink -n "$binary" && printf /)"
 
 rm -- "$binary"
 cp -p "$manual_source" "$payload"

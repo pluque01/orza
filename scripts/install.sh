@@ -50,8 +50,8 @@ sha256() {
 }
 
 has_installer_link() {
-  # Retain readlink's newline so an altered target cannot match after trimming.
-  [ -L "$binary" ] && [[ $(readlink "$binary" && printf /) == "$link_target"$'\n/' ]]
+  # Append a sentinel so command substitution preserves newlines in the target.
+  [ -L "$binary" ] && [[ $(readlink -n "$binary" && printf /) == "$link_target"/ ]]
 }
 
 show_path() {
