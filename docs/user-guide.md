@@ -40,7 +40,8 @@ release archive. It manages `$HOME/.local/opt/orza/bin/orza` without `sudo`. Add
 
 Run the same command later to update that executable. An equal or newer installed version stays in
 place. To install an older release, append `--allow-downgrade` after `--version vMAJOR.MINOR.PATCH`.
-Manual installations use their own paths and are updated with the steps below.
+The installer checks a receipt next to the executable before updating it. Use the manual steps below
+to update an executable you placed there yourself.
 
 If an interrupted installer left an installation lock, wait for any active installer in your home
 directory to finish. Once no installer is running, remove the lock with

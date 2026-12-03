@@ -12,7 +12,9 @@ export FIXTURES="$TEST_TMPDIR/releases"
 export REQUESTS="$TEST_TMPDIR/requests"
 export RELEASES=https://github.com/pluque01/orza/releases
 export MOCK_SYSTEM=Linux MOCK_ARCH=x86_64 MOCK_LATEST=v1.9.0
-export MOCK_FAILED_ASSET=
+export MOCK_FAILED_ASSET='' MOCK_FAILED_RENAME=''
+ORIGINAL_MV=$(command -v mv)
+export ORIGINAL_MV
 binary="$HOME/.local/opt/orza/bin/orza"
 
 stub_command uname <<'EOF'
@@ -42,6 +44,11 @@ while [ "$#" -gt 1 ]; do
   shift
 done
 exit 2
+EOF
+
+stub_command mv <<'EOF'
+[ "${!#}" != "$MOCK_FAILED_RENAME" ] || exit 1
+exec "$ORIGINAL_MV" "$@"
 EOF
 
 publish() {
@@ -119,6 +126,15 @@ assert_preserved 1.10.0
 expect_failure 'verify that release v1.12.0 is available' --version v1.12.0
 assert_preserved 1.10.0
 
+MOCK_FAILED_RENAME=$binary
+expect_failure 'could not install' --version v1.11.0
+assert_preserved 1.10.0
+MOCK_FAILED_RENAME=
+run_installer --version v1.10.0
+assert_contains "$output" 'already installed'
+assert_eq '' "$(cat "$REQUESTS")"
+assert_preserved 1.10.0
+
 MOCK_FAILED_ASSET=orza_v1.11.0_linux_amd64.tar.gz
 expect_failure 'could not download orza_v1.11.0_linux_amd64.tar.gz' --version v1.11.0
 assert_preserved 1.10.0
@@ -142,6 +158,23 @@ assert_preserved 1.10.0
 
 run_installer --version v1.9.0 --allow-downgrade
 assert_eq 'orza 1.9.0' "$("$binary" --version)"
+
+managed_binary=$binary
+HOME="$TEST_TMPDIR/foreign"
+binary="$HOME/.local/opt/orza/bin/orza"
+mkdir -p "${binary%/*}"
+cp -p "$managed_binary" "$binary"
+snapshot="$TEST_TMPDIR/foreign-binary"
+ln "$binary" "$snapshot"
+MOCK_LATEST=v1.10.0
+expect_failure 'it is not an installer-managed executable'
+assert_eq '' "$(cat "$REQUESTS")"
+assert_preserved 1.9.0
+
+cp "${managed_binary%/*}/.install-receipt" "${binary%/*}/.install-receipt"
+expect_failure 'it is not an installer-managed executable'
+assert_eq '' "$(cat "$REQUESTS")"
+assert_preserved 1.9.0
 
 MOCK_SYSTEM=FreeBSD
 expect_failure 'unsupported platform: FreeBSD x86_64' --version v1.9.0

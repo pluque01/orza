@@ -43,6 +43,20 @@ https() {
   curl --disable --proto '=https' --proto-redir '=https' --fail --silent --show-error "$@"
 }
 
+sha256() {
+  local digest
+  digest=$("${checksum[@]}" <"$1") || return 1
+  printf '%s\n' "${digest%% *}"
+}
+
+fingerprint() {
+  local entry inode digest
+  entry=$(ls -di -- "$1") || return 1
+  read -r inode _ <<< "$entry"
+  digest=$(sha256 "$1") || return 1
+  printf '%s %s\n' "$inode" "$digest"
+}
+
 show_path() {
   printf 'Orza executable: %s\n' "$1"
   if [[ $(command -v orza) != "$1" ]]; then
@@ -97,6 +111,7 @@ main() (
     *) fail 'HOME must be an absolute path to your home directory' ;;
   esac
   binary=$install_dir/orza
+  receipt=$install_dir/.install-receipt
 
   mkdir -p -- "$install_dir" && [ -w "$install_dir" ] || fail "cannot write to $install_dir"
   lock=$install_dir/.install.lock
@@ -107,11 +122,26 @@ main() (
   trap 'exit 130' INT
   trap 'exit 143' TERM
 
+  if command -v sha256sum >/dev/null; then
+    checksum=(sha256sum)
+  elif command -v shasum >/dev/null; then
+    checksum=(shasum -a 256)
+  else
+    fail 'sha256sum or shasum is required to verify Orza'
+  fi
+
+  if [ -L "$receipt" ] || { [ -e "$receipt" ] && [ ! -f "$receipt" ]; }; then
+    fail "cannot use installer receipt at $receipt; expected a regular file"
+  fi
+
   installed=
+  previous=
   if [ -e "$binary" ] || [ -L "$binary" ]; then
-    if [ -L "$binary" ] || [ ! -f "$binary" ] || [ ! -x "$binary" ]; then
-      fail "cannot replace $binary; expected an existing installer-managed executable"
+    if [ -L "$binary" ] || [ ! -f "$binary" ] || [ ! -x "$binary" ] || [ ! -f "$receipt" ]; then
+      fail "cannot replace $binary; it is not an installer-managed executable"
     fi
+    previous=$(fingerprint "$binary") || fail "could not identify the executable at $binary"
+    grep -Fxq -- "$previous" "$receipt" || fail "cannot replace $binary; it is not an installer-managed executable"
     installed=$(binary_tag "$binary") || fail "could not read the installed Orza version at $binary"
   fi
 
@@ -138,13 +168,6 @@ main() (
   fi
 
   command -v curl >/dev/null || fail 'curl is required to download Orza releases'
-  if command -v sha256sum >/dev/null; then
-    checksum=(sha256sum)
-  elif command -v shasum >/dev/null; then
-    checksum=(shasum -a 256)
-  else
-    fail 'sha256sum or shasum is required to verify the Orza archive'
-  fi
 
   stage=$(mktemp -d "$install_dir/.install.XXXXXX") || fail "cannot create a temporary directory in $install_dir"
   archive=orza_${tag}_${os}_${arch}.tar.gz
@@ -161,8 +184,8 @@ main() (
   ' "$stage/$manifest") || fail "missing, malformed, or duplicate checksum for $archive in $manifest"
 
   https --location --output "$stage/$archive" "$release/$archive" || fail "could not download $archive"
-  actual=$("${checksum[@]}" <"$stage/$archive") || fail "could not compute SHA-256 for $archive"
-  [ "${actual%% *}" = "$expected" ] || fail "SHA-256 checksum mismatch for $archive"
+  actual=$(sha256 "$stage/$archive") || fail "could not compute SHA-256 for $archive"
+  [ "$actual" = "$expected" ] || fail "SHA-256 checksum mismatch for $archive"
 
   members=$(tar -tzf "$stage/$archive") && [ "$members" = orza ] || fail "unexpected contents in $archive"
   if ! tar -xOzf "$stage/$archive" orza >"$stage/orza" || [ ! -s "$stage/orza" ] || ! chmod 0755 "$stage/orza"; then
@@ -171,6 +194,12 @@ main() (
   candidate=$(binary_tag "$stage/orza") && [ "$candidate" = "$tag" ] ||
     fail "the executable in $archive did not report version $tag"
 
+  # Record both identities so an interruption before or after the binary rename
+  # leaves the executable at the destination recognized on the next run.
+  next=$(fingerprint "$stage/orza") || fail "could not identify the executable from $archive"
+  if ! printf '%s\n' "$previous" "$next" >"$stage/receipt" || ! mv -f -- "$stage/receipt" "$receipt"; then
+    fail "could not record the installer receipt at $receipt"
+  fi
   mv -f -- "$stage/orza" "$binary" || fail "could not install $binary"
   printf 'Installed Orza %s.\n' "$tag"
   show_path "$binary"
