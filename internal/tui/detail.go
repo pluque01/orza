@@ -3,7 +3,9 @@ package tui
 import (
 	"fmt"
 	"sort"
+	"time"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/pluque01/orza/internal/app"
 )
 
@@ -34,6 +36,7 @@ type detailState struct {
 	heading           string
 	path              string
 	fields            []detailField
+	lastConnected     string
 	directConnections []detailConnection
 	viewport          viewportState
 }
@@ -91,6 +94,10 @@ func (state detailState) withTarget(snapshot catalogSnapshot, targetID app.NodeI
 		)
 		if connection.IdentityFile != "" {
 			next.fields = append(next.fields, detailField{label: "Identity", value: detailSafeValue(connection.IdentityFile)})
+		}
+		next.lastConnected = "No connection recorded"
+		if !connection.LastOpenedAt.IsZero() {
+			next.lastConnected = connection.LastOpenedAt.Local().Format(time.DateTime)
 		}
 		return next, true
 	}
@@ -157,7 +164,23 @@ func (state detailState) content(width int, semanticStyles ...styles) []string {
 	if badge := style.contentBadge(state.heading); badge != "" {
 		lines = append(lines, badge)
 	}
-	lines = append(lines, newStructuredFieldGroup(fields, 0, width, false).render(style)...)
+	group := newStructuredFieldGroup(fields, 0, width, false)
+	if state.lastConnected != "" {
+		previousValueWidth := group.availableValueWidth()
+		group = newStructuredFieldGroup(append(fields, displayField{label: "Last connected", value: state.lastConnected}), 0, width, false)
+		valueWidth := group.availableValueWidth()
+		if ansi.StringWidth(state.lastConnected) > valueWidth {
+			group.mode = fieldModeStacked
+		}
+		// Preserve complete values that fit before adding the activity field.
+		for _, field := range fields {
+			if fieldWidth := ansi.StringWidth(field.value); fieldWidth > valueWidth && fieldWidth <= previousValueWidth {
+				group.mode = fieldModeStacked
+				break
+			}
+		}
+	}
+	lines = append(lines, group.render(style)...)
 	if state.kind != detailKindConnection && len(state.directConnections) == 0 {
 		lines = append(lines, safeText(detailEmptyConnections, width))
 	}

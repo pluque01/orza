@@ -3,7 +3,7 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/8b6d0ac8759bbc2499386ef5bcd7f11ee7f7ff52";
-    goNixpkgs.url = "github:NixOS/nixpkgs/be147c05f4a91a83e254e9ce5d7f0421f99fca5c";
+    goNixpkgs.url = "github:NixOS/nixpkgs/7687e73ff4391c39d61e37f5628756e47bfb0cdf";
     vulndb = {
       url = "github:golang/vulndb/d8a8b1ad05e834fdd40b66c80c618ec7a557ba53";
       flake = false;
@@ -21,7 +21,7 @@
     let
       version = "unstable-${self.shortRev or self.dirtyShortRev or "unknown"}";
       # renovate: datasource=golang-version depName=go
-      goVersion = "1.27.3";
+      goVersion = "1.27.4";
       goFor =
         system:
         let
@@ -60,7 +60,7 @@
           };
         };
       # Updated by scripts/update-go-dependencies.sh; hashes the local module proxy.
-      orzaVendorHash = "sha256-S0qHJ3EG2KPhWxJ0htTHzuQyt/BX5dg98JWLk01AWfw=";
+      orzaVendorHash = "sha256-rD+yELZOLnqOmeaJLw49GBMJA+++NjZBm+rsKmCr6D4=";
       # Updated by scripts/update-vulndb-dependencies.sh alongside the vulndb input.
       vulndbVendorHash = "sha256-9+UlrfrOmEK1wMaCbWRX7OXo9w0hd/Eq2RTEE347WWA=";
       source = nixpkgs.lib.cleanSourceWith {
