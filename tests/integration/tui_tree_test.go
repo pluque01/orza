@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -253,7 +254,7 @@ func TestTUITreeDetailsDirectChildrenEmptyAndFallback(t *testing.T) {
 	updateTUI(t, model, tuiKey("j"))
 	updateTUI(t, model, tuiKey("j"))
 	view = model.View().Content
-	for _, want := range []string{"Connection", "Path     /team/direct", "Endpoint direct.test:2201", "User     deploy", "Method   agent"} {
+	for _, want := range []string{"Connection", "Path           /team/direct", "Endpoint       direct.test:2201", "User           deploy", "Method         agent", "Last connected No connection recorded"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("connection Details omitted %q:\n%s", want, view)
 		}
@@ -270,7 +271,7 @@ func TestTUITreeDetailsDirectChildrenEmptyAndFallback(t *testing.T) {
 	}
 	executeTUICommand(t, model, updateTUI(t, model, tuiKey("r")))
 	view = model.View().Content
-	if !strings.Contains(view, ">   [-] team") || !strings.Contains(view, "Path               /team") || !strings.Contains(view, "Direct connections 0") || strings.Contains(view, "Path     /team/direct") {
+	if !strings.Contains(view, ">   [-] team") || !strings.Contains(view, "Path               /team") || !strings.Contains(view, "Direct connections 0") || containsDetailsField(view, "Path", "/team/direct") {
 		t.Fatalf("missing selection did not atomically fall back to parent:\n%s", view)
 	}
 }
@@ -377,7 +378,13 @@ func TestTUIScrollbarKeyboardOnlyOverflow(t *testing.T) {
 	updateTUI(t, model, tuiKey("tab"))
 	assertKeyboardOnlyOverflowView(t, model, "Details start", "Details", "Connection")
 	updateTUI(t, model, tuiKey("G"))
-	assertKeyboardOnlyOverflowView(t, model, "Details end", "Details", "Method   agent")
+	assertKeyboardOnlyOverflowView(t, model, "Details end", "Details", "No connection recorded")
+	updateTUI(t, model, tuiKey("k"))
+	assertKeyboardOnlyOverflowView(t, model, "Details last connection label", "Details", "Last connected")
+	updateTUI(t, model, tuiKey("k"))
+	assertKeyboardOnlyOverflowView(t, model, "Details method value", "Details", "│   agent ")
+	updateTUI(t, model, tuiKey("k"))
+	assertKeyboardOnlyOverflowView(t, model, "Details method label", "Details", "│ Method ")
 	updateTUI(t, model, tuiKey("tab"))
 	if view := model.View().Content; !strings.Contains(view, "[*] Tunnels") {
 		t.Fatalf("focus cycle did not include permanent Tunnels panel:\n%s", view)
@@ -522,7 +529,17 @@ func splitTreePath(path string) (string, string) {
 
 func assertTreeSelectionPath(t *testing.T, model *tui.Model, path string) {
 	t.Helper()
-	if !strings.Contains(model.View().Content, "Path     "+path) && !strings.Contains(model.View().Content, "Path               "+path) {
-		t.Fatalf("selection path is not %s:\n%s", path, model.View().Content)
+	view := model.View().Content
+	if !containsDetailsField(view, "Path", path) {
+		t.Fatalf("selection path is not %s:\n%s", path, view)
 	}
+}
+
+func containsDetailsField(view, label, value string) bool {
+	labelCell := "│ " + regexp.QuoteMeta(label)
+	valueCell := regexp.QuoteMeta(value) + " *[│█]"
+	aligned := regexp.MustCompile(labelCell + " +" + valueCell)
+	stacked := regexp.MustCompile(labelCell + " *[│█][^\n]*\n[^\n]*│   " + valueCell)
+	plain := ansi.Strip(view)
+	return aligned.MatchString(plain) || stacked.MatchString(plain)
 }

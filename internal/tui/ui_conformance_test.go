@@ -900,7 +900,7 @@ func TestSC006NoColorPrincipalBrowserAndConnectionFormFlowsTwentyRuns(t *testing
 					t.Fatalf("run %d node %q omitted no-color cue %q", run, id, cue)
 				}
 			}
-			if !scContainsStructuredField(view, "Path", model.browser.selectionNode().Path) {
+			if !scDetailFrameContainsStructuredField(model, view, "Path", model.browser.selectionNode().Path) {
 				t.Fatalf("run %d node %q omitted no-color Path field", run, id)
 			}
 		}
@@ -1188,11 +1188,16 @@ func scDetailFrameContains(model *Model, view, exact string) bool {
 func scDetailFrameContainsStructuredField(model *Model, view, label, value string) bool {
 	layout := model.layout()
 	lines := strings.Split(view, "\n")
+	previous := ""
 	for row := layout.details.y + 1; row < layout.details.bottom()-1 && row < len(lines); row++ {
 		line := ansi.Cut(lines[row], layout.details.x, layout.details.right())
 		if scContainsStructuredField(line, label, value) {
 			return true
 		}
+		if previous == label && strings.HasPrefix(line, "│   ") && strings.TrimRight(strings.TrimPrefix(line, "│   "), " │█") == value {
+			return true
+		}
+		previous = strings.TrimRight(strings.TrimPrefix(line, "│ "), " │█")
 	}
 	return false
 }

@@ -146,6 +146,7 @@ func (s *ConnectService) Connect(ctx context.Context, request ConnectRequest) (C
 	if runErr == nil && ctx.Err() != nil {
 		failure := NormalizeSSHStartError(SSHFailureStageUnknown, ctx.Err())
 		result.Session = sessionResultForFailure(failure)
+		result.Session.StartedAt = session.StartedAt
 		return result, safeUseCaseError("run SSH session", target, failure)
 	}
 	if runErr != nil {

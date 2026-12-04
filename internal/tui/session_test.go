@@ -88,6 +88,41 @@ func TestSessionPreCommitCancellationRestoresWithoutDiagnostic(t *testing.T) {
 	}
 }
 
+func TestLastConnectedRefreshesOnReturningToEveryCatalogView(t *testing.T) {
+	previous := time.Date(2026, 1, 16, 8, 0, 0, 0, time.Local)
+	opened := previous.Add(time.Hour)
+	for view, name := range catalogViewNames {
+		t.Run(name, func(t *testing.T) {
+			model := New(Config{Width: 80, Height: 24, NoColor: true})
+			connection := testConnection("server", syntheticRootID, "/server", 1)
+			connection.Favourite = true
+			connection.LastOpenedAt = previous
+			model.browser.setConnectionsPending(app.ListConnectionsResult{
+				Connections: []app.Connection{connection}, CatalogRevision: 1,
+			}, "")
+			for range view {
+				updateModel(model, keyPress("]"))
+			}
+			if view == int(catalogTree) {
+				updateModel(model, keyPress("j"))
+			}
+			if got := model.View().Content; !scDetailFrameContainsStructuredField(model, got, "Last connected", previous.Format(time.DateTime)) {
+				t.Fatalf("previous opening missing:\n%s", got)
+			}
+
+			id, _, _ := model.beginOperationWith(asyncOperationSSHStart, nil, operationOwnerModal)
+			connection.LastOpenedAt = opened
+			result := app.ConnectResult{Connection: connection, Session: app.SSHSessionResult{
+				StartedAt: opened, State: app.SessionFailed, Outcome: app.SessionOutcomeTransportFailure,
+			}}
+			updateModel(model, sessionFinishedMsg{id: id, result: result, err: errors.New("controlled shell failure")})
+			if got := model.View().Content; !scDetailFrameContainsStructuredField(model, got, "Last connected", opened.Format(time.DateTime)) {
+				t.Fatalf("opening missing after the shell returned:\n%s", got)
+			}
+		})
+	}
+}
+
 func TestSessionRecentWarningPreservesShellOutcomeInTheBrowser(t *testing.T) {
 	remoteStatus := 23
 	for _, tc := range []struct {

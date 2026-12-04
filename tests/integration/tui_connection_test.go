@@ -198,12 +198,12 @@ func TestTUISessionFailureRecoveryHandoffAndTerminalRestoration(t *testing.T) {
 
 	t.Run("active session hands off and restores browser before explicit quit", func(t *testing.T) {
 		local := terminal.NewFake(terminal.Size{Columns: 80, Rows: 24})
-		writer := newSignalingWriter("[ssh] prod", "Endpoint prod.test:22", "Connect to SSH target?", "Shell closed with status 23.")
+		writer := newSignalingWriter("[ssh] prod", "Last connected", "Connect to SSH target?", "Shell closed with status 23.")
 		services := tui.ConnectionFuncs{ListFunc: list, GetFunc: testTUIConnectionGetter(connection)}
 		status := 23
 		input := pipeInput(t, []readerStage{
 			{wait: writer.signal("[ssh] prod"), data: "j"},
-			{wait: writer.signal("Endpoint prod.test:22"), data: "c"},
+			{wait: writer.signal("Last connected"), data: "c"},
 			{wait: writer.signal("Connect to SSH target?"), data: "y"},
 			{wait: writer.signal("Shell closed with status 23."), data: "q"},
 		})

@@ -3,6 +3,7 @@ package integration
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -93,9 +94,28 @@ func TestRecentCatalogAlternatesPTYAndCLISessions(t *testing.T) {
 	want = append([]string{reopen.Path}, slices.Delete(want, 5, 6)...)
 	assertRecentCatalogPaths(t, model, want)
 
+	reopenedModel := tui.New(tui.Config{Connections: fixture.connections, Folders: fixture.folders, Width: 80, Height: 24, NoColor: true})
+	executeTUICommand(t, reopenedModel, reopenedModel.Init())
+	executeTUICommand(t, reopenedModel, updateTUI(t, reopenedModel, tuiKey("[")))
+	previousOpening := getCatalogSession(t, ctx, fixture, reopen.ID).LastOpenedAt
+	wantOpening := previousOpening.Local().Format(time.DateTime)
+	if view := reopenedModel.View().Content; !containsDetailsField(view, "Last connected", wantOpening) {
+		t.Fatalf("reopened catalog omitted %q for the CLI shell:\n%s", wantOpening, view)
+	}
+
 	openCatalogSessionInTUI(t, ctx, fixture, dial, 11, canceled.Name, true)
 	if err := runCatalogConnectCLI(t, ctx, fixture, dial, failed.Path); cli.ExitCode(err) != cli.ExitTransport {
 		t.Fatalf("rejected shell exit = %d, error = %v", cli.ExitCode(err), err)
+	}
+	openCatalogSessionInTUI(t, ctx, fixture, dial, 5, reopen.Name, true)
+	rejectDial := func(context.Context, string, string) (net.Conn, error) {
+		return nil, errors.New("controlled failure before SSH")
+	}
+	if err := runCatalogConnectCLI(t, ctx, fixture, rejectDial, reopen.Path); cli.ExitCode(err) != cli.ExitTransport {
+		t.Fatalf("failed reconnect exit = %d, error = %v", cli.ExitCode(err), err)
+	}
+	if got := getCatalogSession(t, ctx, fixture, reopen.ID).LastOpenedAt; !got.Equal(previousOpening) {
+		t.Fatalf("failed or canceled reconnect changed opening from %v to %v", previousOpening, got)
 	}
 	runner := sshclient.New(sshclient.Options{DialContext: dial, Stdin: bytes.NewReader(nil), Stdout: io.Discard, Stderr: io.Discard})
 	options := fixture.options
@@ -239,6 +259,16 @@ func openCatalogSessionInTUI(t *testing.T, ctx context.Context, fixture *forward
 	} else {
 		step(confirm, "y")
 		step(returned, "q")
+		saved, err := fixture.connections.Get(ctx, app.ItemSelector{Path: selection})
+		if err != nil {
+			t.Fatal(err)
+		}
+		beforeReturn, _, _ := strings.Cut(frames.String(), returned)
+		returnedFrame := beforeReturn[strings.LastIndex(beforeReturn, "\x00")+1:]
+		want := saved.Connection.LastOpenedAt.Local().Format(time.DateTime)
+		if !containsDetailsField(returnedFrame, "Last connected", want) {
+			t.Fatalf("returning to the catalog omitted %q:\n%s", want, returnedFrame)
+		}
 	}
 	select {
 	case <-done:
@@ -264,7 +294,7 @@ func (m catalogPTYModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m catalogPTYModel) View() tea.View {
 	view := m.Model.View()
-	_, _ = io.WriteString(m.frames, view.Content)
+	_, _ = io.WriteString(m.frames, "\x00"+view.Content)
 	return view
 }
 

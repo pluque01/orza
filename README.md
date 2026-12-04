@@ -12,14 +12,30 @@ tunnels with host-key verification. Orza keeps its catalog separate from your Op
 
 ## Install
 
-Download the archive for your system from the [latest release](https://github.com/pluque01/orza/releases/latest).
-Linux and macOS archives use `.tar.gz`. Windows archives use `.zip`. Choose `amd64` for x86-64
-systems or `arm64` for ARM64 systems. macOS archives are named `darwin`.
+On Linux or macOS (`amd64` or `arm64`), install or update to the latest stable release with
 
-Use the [installation guide](docs/user-guide.md#requirements-and-downloads) to verify the archive's
-SHA-256 checksum. Extract the archive and put `orza` (or `orza.exe` on Windows) in a directory on
-your `PATH`. Check the installation with `orza --version`, then run `orza` in a VT-capable terminal
-to open the TUI.
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/pluque01/orza/main/scripts/install.sh) &&
+  bash -c "$installer" orza-install
+```
+
+To install a [specific release](https://github.com/pluque01/orza/releases), pass its tag.
+
+```sh
+installer=$(curl -fsSL https://raw.githubusercontent.com/pluque01/orza/main/scripts/install.sh) &&
+  bash -c "$installer" orza-install --version v0.6.1
+```
+
+The installer verifies the release archive's SHA-256 checksum and installs the executable in a
+user-owned directory. Follow the installer’s `PATH` instructions if needed, then check the version.
+
+```sh
+orza --version
+```
+
+Run `orza` in a VT-capable terminal to open the TUI. The
+[installation guide](docs/user-guide.md#requirements-and-downloads) covers manual downloads,
+including Windows, and uninstalling.
 
 ## Documentation
 
