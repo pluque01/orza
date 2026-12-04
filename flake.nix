@@ -5,7 +5,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/8b6d0ac8759bbc2499386ef5bcd7f11ee7f7ff52";
     goNixpkgs.url = "github:NixOS/nixpkgs/7687e73ff4391c39d61e37f5628756e47bfb0cdf";
     vulndb = {
-      url = "github:golang/vulndb/08d4efaf08a5f66964db742ab4c3b4bacabb274e";
+      url = "github:golang/vulndb/d8a8b1ad05e834fdd40b66c80c618ec7a557ba53";
       flake = false;
     };
   };
