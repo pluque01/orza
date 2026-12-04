@@ -132,6 +132,26 @@ func TestTUIInitialRootAndRootConnectionCreateDoNotReportFalseConflicts(t *testi
 	}
 }
 
+func TestTUINewConnectionShowsDestinationWhenOpenedInCompactDetails(t *testing.T) {
+	folders, connections := integrationTreeServices(t)
+	if _, err := folders.Create(context.Background(), app.CreateFolderRequest{
+		Parent: app.ItemSelector{Path: "/"}, Name: "team",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	model := tui.New(tui.Config{Folders: folders, Connections: connections, Width: 40, Height: 15, NoColor: true})
+	executeTUICommand(t, model, model.Init())
+	updateTUI(t, model, tuiKey("l"))
+	updateTUI(t, model, tuiKey("n"))
+
+	view := model.View().Content
+	folderRow := strings.Index(view, "Folder /team")
+	nameRow := strings.Index(view, ">   Name")
+	if folderRow < 0 || nameRow < folderRow || strings.Contains(view, "Path") {
+		t.Fatalf("expected the destination above the focused Name in compact Details:\n%s", view)
+	}
+}
+
 func TestTUIConnectionFormDetailsCancelAndSelectionTwentyRuns(t *testing.T) {
 	for run := range 20 {
 		connections := integrationConnectionService(t)
@@ -140,7 +160,7 @@ func TestTUIConnectionFormDetailsCancelAndSelectionTwentyRuns(t *testing.T) {
 
 		updateTUI(t, model, tuiKey("n"))
 		view := model.View().Content
-		for _, want := range []string{"Tree", "Details", "New connection", "Path", "Ctrl+S Save", "Esc Cancel", "F1 Help"} {
+		for _, want := range []string{"Tree", "Details", "New connection", "Folder", "Ctrl+S Save", "Esc Cancel", "F1 Help"} {
 			if !strings.Contains(view, want) {
 				t.Fatalf("run %d: create form omitted %q: %q", run, want, view)
 			}
@@ -148,8 +168,8 @@ func TestTUIConnectionFormDetailsCancelAndSelectionTwentyRuns(t *testing.T) {
 		if strings.Contains(view, "Actions") {
 			t.Fatalf("run %d: create form retained an Actions panel: %q", run, view)
 		}
-		if strings.Contains(view, "New connection  /") || strings.Contains(view, "Path:") {
-			t.Fatalf("run %d: create form embedded or colon-prefixed its catalog path: %q", run, view)
+		if strings.Contains(view, "New connection  /") || strings.Contains(view, "Path") || strings.Contains(view, "Folder:") {
+			t.Fatalf("run %d: create form did not keep its destination in the Folder row: %q", run, view)
 		}
 		typeText(t, model, "discarded")
 		updateTUI(t, model, tuiKey("esc"))

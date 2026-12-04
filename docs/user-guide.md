@@ -666,7 +666,9 @@ recovery/cancel/back/quit controls, and the primary action before secondary cont
 undersized notice that permits only Help and safe Quit; selection, expansion, scroll, form values,
 focus, modal, security input, and pending-operation state remain intact until resize.
 
-Connection create/edit forms stay in Details. `Tab` moves forward and `Shift-Tab` or `F2` moves
+Connection create/edit forms stay in Details. New connection shows a single read-only Folder row
+with the catalog root (`/`), the selected folder, or the selected connection's parent folder.
+`Tab` moves forward and `Shift-Tab` or `F2` moves
 backward; `Ctrl-S` saves, `Esc` cancels, `F1` opens Help, and `Ctrl-C` requests safe exit. Folder forms,
 move selection, deletion and connection confirmation, unsaved-change decisions, Help, recoverable
 errors, and SSH failures use one centered modal owner. A modal blocks the underlying Tree and Details;
