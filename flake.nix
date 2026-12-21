@@ -5,7 +5,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/8b6d0ac8759bbc2499386ef5bcd7f11ee7f7ff52";
     goNixpkgs.url = "github:NixOS/nixpkgs/7687e73ff4391c39d61e37f5628756e47bfb0cdf";
     vulndb = {
-      url = "github:golang/vulndb/c8b90fd56ef6e6e3b3f787985e125b4a3d784360";
+      url = "github:golang/vulndb/f764e30d5e27e614a783fcc8692f29c18c7a55e5";
       flake = false;
     };
   };
@@ -62,7 +62,7 @@
       # Updated by scripts/update-go-dependencies.sh; hashes the local module proxy.
       orzaVendorHash = "sha256-xC9E4NmX4YgYJnGNKGxuiPCZgUs9So1r376JuXpI0Q8=";
       # Updated by scripts/update-vulndb-dependencies.sh alongside the vulndb input.
-      vulndbVendorHash = "sha256-9+UlrfrOmEK1wMaCbWRX7OXo9w0hd/Eq2RTEE347WWA=";
+      vulndbVendorHash = "sha256-zE3+W7KSaOMiF3eXyAIDNBs4Nf+mW/RnvVaolFbJvLE=";
       source = nixpkgs.lib.cleanSourceWith {
         src = ./.;
         filter = path: type: baseNameOf path != "vendor" && nixpkgs.lib.cleanSourceFilter path type;
