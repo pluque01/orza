@@ -60,7 +60,7 @@
           };
         };
       # Updated by scripts/update-go-dependencies.sh; hashes the local module proxy.
-      orzaVendorHash = "sha256-xC9E4NmX4YgYJnGNKGxuiPCZgUs9So1r376JuXpI0Q8=";
+      orzaVendorHash = "sha256-n+dUdU9NkZlvi2CeZXeXFNyWz5RqJ5e5jBJKmUukVTw=";
       # Updated by scripts/update-vulndb-dependencies.sh alongside the vulndb input.
       vulndbVendorHash = "sha256-9+UlrfrOmEK1wMaCbWRX7OXo9w0hd/Eq2RTEE347WWA=";
       source = nixpkgs.lib.cleanSourceWith {
