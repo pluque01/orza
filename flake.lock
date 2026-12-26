@@ -42,17 +42,17 @@
     "vulndb": {
       "flake": false,
       "locked": {
-        "lastModified": 1796418765,
-        "narHash": "sha256-d3WXC3iveQzBqojTP68mSzqh/vBbBEEPBgyl65FBrFk=",
+        "lastModified": 1797458346,
+        "narHash": "sha256-MmV71oKNdJaDQZWJPrLOr7V8BJES3aROg4KcWDEI4lU=",
         "owner": "golang",
         "repo": "vulndb",
-        "rev": "c8b90fd56ef6e6e3b3f787985e125b4a3d784360",
+        "rev": "f764e30d5e27e614a783fcc8692f29c18c7a55e5",
         "type": "github"
       },
       "original": {
         "owner": "golang",
         "repo": "vulndb",
-        "rev": "c8b90fd56ef6e6e3b3f787985e125b4a3d784360",
+        "rev": "f764e30d5e27e614a783fcc8692f29c18c7a55e5",
         "type": "github"
       }
     }
