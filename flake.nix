@@ -3,7 +3,7 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/8b6d0ac8759bbc2499386ef5bcd7f11ee7f7ff52";
-    goNixpkgs.url = "github:NixOS/nixpkgs/7687e73ff4391c39d61e37f5628756e47bfb0cdf";
+    goNixpkgs.url = "github:NixOS/nixpkgs/dc6ea0273c338051f4e9a3cbfc6f6525e1a04aa0";
     vulndb = {
       url = "github:golang/vulndb/c8b90fd56ef6e6e3b3f787985e125b4a3d784360";
       flake = false;
@@ -21,7 +21,7 @@
     let
       version = "unstable-${self.shortRev or self.dirtyShortRev or "unknown"}";
       # renovate: datasource=golang-version depName=go
-      goVersion = "1.27.4";
+      goVersion = "1.27.5";
       goFor =
         system:
         let
